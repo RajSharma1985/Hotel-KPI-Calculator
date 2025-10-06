@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hotel KPI Calculator • Vue 3</title>
+  <style>
+    :root{
+      --bg:#0f172a; --panel:#0b1020; --text:#e5e7eb; --muted:#94a3b8;
+      --b:#1f2937; --ring:rgba(96,165,250,.35); --green:#34d399; --blue:#60a5fa; --red:#fb7185;
+      --radius:16px; --shadow:0 10px 25px rgba(0,0,0,.35);
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial; background: radial-gradient(1000px 600px at 10% 0%, #0b1225 10%, var(--bg) 60%) fixed; color:var(--text)}
+    .container{max-width:1080px;margin:32px auto;padding:0 16px}
+    header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+    h1{font-size:clamp(20px,3vw,32px);margin:0}
+    .sub{color:var(--muted)}
+    .grid{display:grid;gap:18px;grid-template-columns:1fr}
+    @media(min-width:860px){.grid{grid-template-columns:1.05fr .95fr}}
+    .card{background:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,.01));border:1px solid rgba(148,163,184,.15);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px 18px 14px;backdrop-filter:blur(6px)}
+    .section{font-size:.95rem;color:var(--muted);margin:4px 0 14px}
+    .field{display:grid;gap:8px;margin-bottom:14px}
+    label{font-size:.9rem}
+    input[type="number"]{width:100%;background:var(--panel);color:var(--text);border:1px solid rgba(148,163,184,.25);padding:14px 12px;border-radius:12px;font-size:1rem;outline:none;transition:border-color .15s, box-shadow .15s}
+    input:focus{border-color:var(--blue);box-shadow:0 0 0 4px var(--ring)}
+    .helper{font-size:.8rem;color:var(--muted)}
+    .warn{color:var(--red);font-size:.85rem}
+    .toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+    .btn{appearance:none;border:1px solid rgba(148,163,184,.25);background:var(--panel);color:var(--text);padding:10px 12px;border-radius:12px;font-weight:600;cursor:pointer}
+    .btn:hover{border-color:rgba(148,163,184,.6)}
+    .btn.primary{background:linear-gradient(90deg,var(--blue),var(--green));border-color:transparent;color:#0b1020}
+    .kpis{display:grid;gap:12px;grid-template-columns:1fr}
+    @media(min-width:520px){.kpis{grid-template-columns:repeat(3,1fr)}}
+    .kpi{background:var(--panel);border:1px solid rgba(148,163,184,.2);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:6px;min-height:92px;justify-content:center}
+    .kpi small{color:var(--muted)}
+    .kpi .value{font-size:clamp(20px,3.2vw,28px);font-weight:800}
+    footer{margin-top:24px;color:var(--muted);font-size:.85rem}
+  </style>
+</head>
+<body>
+  <div id="app" class="container">
+    <header>
+      <div>
+        <h1>Hotel KPI Calculator (Vue 3)</h1>
+        <div class="sub">Occupancy, ADR, and RevPAR — live as you type</div>
+      </div>
+      <button class="btn primary" @click="demoFill" title="Fill sample numbers">Try Demo</button>
+    </header>
+
+    <div class="grid">
+      <!-- Inputs -->
+      <section class="card">
+        <h2 class="section">Core Inputs</h2>
+        <div class="field">
+          <label for="roomsAvailable">Total Rooms Available</label>
+          <input id="roomsAvailable" type="number" min="0" step="1" v-model.number="roomsAvailable" @input="normalize('roomsAvailable')" placeholder="e.g. 150" />
+          <div class="helper">Number of rooms available during the period.</div>
+        </div>
+
+        <div class="field">
+          <label for="roomsSold">Rooms Sold</label>
+          <input id="roomsSold" type="number" min="0" step="1" v-model.number="roomsSold" @input="normalize('roomsSold')" placeholder="e.g. 120" />
+          <div class="helper">Occupied rooms (paid stays) during the same period.</div>
+          <div v-if="roomsAvailable>0 && roomsSold>roomsAvailable" class="warn">Rooms Sold cannot exceed Total Rooms Available.</div>
+        </div>
+
+        <div class="field">
+          <label for="roomRevenue">Total Room Revenue ($)</label>
+          <input id="roomRevenue" type="number" min="0" step="0.01" v-model.number="roomRevenue" @input="normalize('roomRevenue')" placeholder="e.g. 17850.5" />
+          <div class="helper">Gross room revenue for the period (before taxes/fees if applicable).</div>
+        </div>
+
+        <div class="toolbar">
+          <button class="btn" @click="clearAll">Clear</button>
+          <button class="btn" @click="setZero">Set All To 0</button>
+        </div>
+      </section>
+
+      <!-- Outputs -->
+      <section class="card">
+        <h2 class="section">Calculated KPIs</h2>
+        <div class="kpis">
+          <div class="kpi">
+            <small>Occupancy</small>
+            <div class="value">{{ occupancy }}</div>
+          </div>
+          <div class="kpi">
+            <small>Average Daily Rate (ADR)</small>
+            <div class="value">{{ adr }}</div>
+          </div>
+          <div class="kpi">
+            <small>RevPAR</small>
+            <div class="value">{{ revpar }}</div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <footer>
+      Built with a minimal Vue 3 instance mounted to a single HTML file. No external UI libraries.
+    </footer>
+  </div>
+
+  <!-- Vue 3 (CDN) -->
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <script>
+    const fmtUSD = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+
+    const app = Vue.createApp({
+      data(){
+        return {
+          roomsAvailable: '',
+          roomsSold: '',
+          roomRevenue: ''
+        }
+      },
+      computed:{
+        totalRooms(){ return Number.isFinite(+this.roomsAvailable) ? Math.max(0, +this.roomsAvailable||0) : 0 },
+        sold(){ return Number.isFinite(+this.roomsSold) ? Math.max(0, +this.roomsSold||0) : 0 },
+        revenue(){ return Number.isFinite(+this.roomRevenue) ? Math.max(0, +this.roomRevenue||0) : 0 },
+
+        occupancy(){
+          if(this.totalRooms === 0) return 'N/A';
+          const pct = (this.sold / this.totalRooms) * 100;
+          return `${pct.toFixed(2)}%`;
+        },
+        adr(){
+          if(this.sold === 0) return fmtUSD.format(0);
+          return fmtUSD.format(this.revenue / this.sold);
+        },
+        revpar(){
+          if(this.totalRooms === 0) return 'N/A';
+          return fmtUSD.format(this.revenue / this.totalRooms);
+        }
+      },
+      methods:{
+        normalize(key){
+          // clamp negatives to 0
+          const n = Number(this[key]);
+          if(Number.isFinite(n) && n < 0) this[key] = 0;
+        },
+        clearAll(){ this.roomsAvailable = this.roomsSold = this.roomRevenue = '' },
+        setZero(){ this.roomsAvailable = this.roomsSold = this.roomRevenue = 0 },
+        demoFill(){ this.roomsAvailable = 150; this.roomsSold = 123; this.roomRevenue = 17850.5; }
+      }
+    });
+
+    app.mount('#app');
+  </script>
+</body>
+</html>
